@@ -473,7 +473,7 @@ function personaForm(id){
     if(d.days>7||d.mins>360)return fail("Revisa el ejercicio: máximo 7 días por semana y 360 minutos por día.");
     if(people.some(x=>x.id!==id&&plain(x.name)===plain(d.name)))return fail("Ya hay un perfil con ese nombre.");
     const pid=id||newId(),n={...d,manual:!!p.manual,t:p.manual?p.t:calc(d).t,created:p.created||new Date().toISOString()};
-    write(()=>db.doc("people/"+pid).set(n));close();
+    people=[...people.filter(x=>x.id!==pid),{...n,id:pid}];write(()=>db.doc("people/"+pid).set(n));close();
     if(!id){enter(pid);S.tab="metas";render()}
     toast(p.manual?"Datos guardados. Tus metas siguen como las pusiste a mano.":"Metas calculadas para "+n.name);
   });
