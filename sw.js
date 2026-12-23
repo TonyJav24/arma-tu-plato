@@ -1,5 +1,5 @@
 // Permite abrir la app sin internet. Al cambiar archivos, sube el número de versión.
-const V="plato-2",BASE=["./","index.html","config.js","datos.js","manifest.webmanifest","icono-192.png","icono-512.png"];
+const V="plato-3",BASE=["./","index.html","config.js","datos.js","manifest.webmanifest","icono-192.png","icono-512.png"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(V).then(c=>c.addAll(BASE)).then(()=>skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>clients.claim())));
 self.addEventListener("fetch",e=>{

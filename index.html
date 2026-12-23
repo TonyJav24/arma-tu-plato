@@ -88,8 +88,9 @@ header button:focus-visible,.band :focus-visible{outline-color:#fff}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th,td{text-align:right;padding:9px 4px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
 nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom));z-index:3}
-nav div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;max-width:620px;margin:auto}
-nav button{background:none;padding:6px 2px;font-size:15px;min-height:50px}
+nav div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;max-width:620px;margin:auto}
+nav button{background:none;padding:6px 0;font-size:clamp(12.5px,3.5vw,15px);min-height:50px}
+.list>li.done b{text-decoration:line-through;color:var(--soft)}.list label.ck{align-items:center;flex:1 1 130px;min-height:44px;cursor:pointer}
 nav button[aria-current=page]{background:var(--blue);color:var(--onblue)}
 dialog{width:min(560px,calc(100vw - 24px));max-height:88dvh;border:0;border-radius:22px;padding:20px;background:var(--bg);color:var(--ink);overflow:auto}
 dialog::backdrop{background:rgb(30 8 2/.55)}
@@ -133,7 +134,7 @@ a{color:var(--blue)}
     <div class="sec"><h2>¿Qué comida es?</h2><div class="chips" id="pl-s"></div><small id="pl-g"></small></div>
     <div class="stackv" id="pl-a" aria-live="polite"></div>
     <div class="sec"><h2>En tu plato</h2><ul class="list" id="pl-l"></ul>
-      <div class="row" id="pl-btn" style="margin-top:14px"><button class="main grow" data-a="comer">Ya me lo comí</button><button data-a="guardarplato">Guardar plato</button><button class="bad" data-a="vaciar">Vaciar</button></div></div>
+      <div class="row" id="pl-btn" style="margin-top:14px"><button class="main grow" data-a="comer">Ya me lo comí</button><button data-a="guardarplato">Guardar plato</button><button data-a="platoacompras">A compras</button><button class="bad" data-a="vaciar">Vaciar</button></div></div>
     <div class="sec"><h2>Añadir comida</h2><input id="q1" type="search" placeholder="Busca un alimento: arroz, pollo, yogur…" aria-label="Buscar un alimento" autocomplete="off"><div id="r1"></div></div>
     <div class="sec" id="pl-g2"><h2>Platos guardados</h2><ul class="list" id="pl-p"></ul></div>
   </div>
@@ -145,11 +146,20 @@ a{color:var(--blue)}
   <div class="chips" id="cats" style="margin-top:10px"></div><small>Valores por 100 g, cocido salvo que diga otra cosa. P = proteína, C = carbohidratos, G = grasas. Son aproximados: en productos empacados manda la etiqueta.</small><div id="r2"></div></div>
 </div></section>
 
+<section id="v-compras" hidden><div class="w">
+  <div class="sec"><h1>Lista de compras</h1><p id="co-n" style="margin-top:6px"></p></div>
+  <div class="row" style="margin-top:14px"><button class="main grow" data-a="llenar">Llenar con mis platos</button><button data-a="enviarlista">Enviar lista</button></div>
+  <div class="sec" style="padding-top:18px"><form id="co-f" class="row"><input id="q3" class="grow" style="width:auto" placeholder="Añadir algo: arroz, servilletas…" aria-label="Añadir a la lista de compras" autocomplete="off" maxlength="60"><button>Añadir</button></form><div class="chips" id="co-s" style="margin-top:8px"></div></div>
+  <div id="co-l"></div>
+  <div class="row sec" id="co-b"><button data-a="quitarcomprados">Quitar lo comprado</button><button class="bad" data-a="vaciarlista">Vaciar lista</button></div>
+  <p class="sec"><small>La comparten todos los perfiles. Las cantidades son aproximadas: convierten lo cocido a lo que se compra en crudo, en seco o con cáscara.</small></p>
+</div></section>
+
 <section id="v-metas" hidden><div class="w" id="metas"></div></section>
 </main>
 
 <nav id="nav" hidden aria-label="Secciones"><div>
-  <button data-tab="hoy">Hoy</button><button data-tab="plato">Plato</button><button data-tab="alimentos">Alimentos</button><button data-tab="metas">Metas</button>
+  <button data-tab="hoy">Hoy</button><button data-tab="plato">Plato</button><button data-tab="alimentos">Alimentos</button><button data-tab="compras">Compras</button><button data-tab="metas">Metas</button>
 </div></nav>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status" hidden></div>
@@ -176,7 +186,7 @@ const MOVE={poco:["Sentado casi todo el día",1.35],medio:["De pie o caminando a
 const MAC=[["p","Proteína"],["c","Carbohidratos"],["g","Grasas"]];
 
 let db=null, sample=null, S={pid:null,tab:"hoy",date:today(),slot:null,plate:[],cat:"",seed:1,q1:"",q2:""};
-let people=[],foods=[],plates=[],meals=[],ready=false,offMeals=null,web=null,lastToday=today(),dlgInfo=null,undo=null;
+let people=[],borrados=[],foods=[],plates=[],shop=[],meals=[],ready=false,offMeals=null,web=null,lastToday=today(),dlgInfo=null,undo=null;
 const me=()=>people.find(p=>p.id===S.pid);
 
 /* ---------- Metas ---------- */
@@ -224,16 +234,16 @@ function render(){
   const p=me();
   if(S.pid&&!p&&ready)S.pid=null;
   const v=p?S.tab:"quien";
-  for(const x of ["quien","hoy","plato","alimentos","metas"])$("v-"+x).hidden=x!==v;
+  for(const x of ["quien","hoy","plato","alimentos","compras","metas"])$("v-"+x).hidden=x!==v;
   $("nav").hidden=!p;$("cambiar").hidden=!p;
   if(p)$("cambiar").textContent=p.name+" · Cambiar";
   document.querySelectorAll("[data-tab]").forEach(b=>b.dataset.tab===v?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
-  ({quien:rQuien,hoy:rHoy,plato:rPlato,alimentos:rFoods,metas:rMetas})[v]();
+  ({quien:rQuien,hoy:rHoy,plato:rPlato,alimentos:rFoods,compras:rCompras,metas:rMetas})[v]();
 }
 function rQuien(){
   $("gente").innerHTML=people.map(p=>`<button data-a="entrar" data-id="${esc(p.id)}">${plato([],1,String(p.name||"?").trim().slice(0,1).toUpperCase(),"")}<span>${esc(p.name)}<br><small>${esc(GOALS[p.goal]||"")}</small></span></button>`).join("")
     +(ready?`<button data-a="persona">${plato([],1,"+","")}<span>Añadir persona</span></button>`:"");
-  $("modo").innerHTML=!ready?"":FAMILIA.compartida?'<button data-a="invitar">Invitar a mi familia</button>':"<small>Por ahora lo que guardes se queda solo en este celular.</small>";
+  $("modo").innerHTML=!ready?"":FAMILIA.compartida?'<span class="row" style="justify-content:center"><button data-a="invitar">Invitar a mi familia</button>'+(people.length||borrados.length?'<button data-a="perfiles">Eliminar o recuperar perfiles</button>':"")+"</span>":(people.length||borrados.length?'<button data-a="perfiles">Eliminar o recuperar perfiles</button><br><br>':"")+"<small>Por ahora lo que guardes se queda solo en este celular.</small>";
   if(ready)$("estado").textContent=people.length?"Elige tu perfil: la app usará tus metas.":"Todavía no hay perfiles. Añade el primero.";
 }
 function status(e,G){
@@ -417,6 +427,78 @@ function rFoods(){
   $("cats").innerHTML=["",...CATS.filter(c=>foods.some(f=>f.cat===c))].map(c=>`<button data-a="cat" data-c="${esc(c)}" aria-pressed="${S.cat===c}">${c||"Todos"}</button>`).join("");rRes(2);
 }
 
+/* ---------- Lista de compras ---------- */
+// Se compra por unidades: gramos de cada una, singular y plural
+const UNIDAD={"huevo-entero":[50,"huevo","huevos"],"claras-de-huevo":[33,"huevo (solo la clara)","huevos (solo las claras)"],"guineo":[120,"guineo","guineos"],"manzana":[180,"manzana","manzanas"],"naranja":[130,"naranja","naranjas"],"mandarina":[90,"mandarina","mandarinas"],"pera":[175,"pera","peras"],"kiwi":[75,"kiwi","kiwis"],"durazno":[150,"durazno","duraznos"],"aguacate":[200,"aguacate","aguacates"],"verde-cocinado":[150,"verde","verdes"],"platano-maduro-cocinado":[150,"plátano maduro","plátanos maduros"],"maiz-dulce":[100,"choclo","choclos"],"pimiento":[160,"pimiento","pimientos"],"pan-blanco":[50,"pan","panes"],"atun-en-agua":[120,"lata","latas"],"atun-en-aceite-escurrido":[120,"lata","latas"],"sardina-en-aceite-escurrida":[90,"lata","latas"]};
+const LITROS=/^(leche|jugo|gaseosa)/;
+// Cuánto comprar por cada gramo servido
+const CRUDO={"arroz-blanco":[.36,"en crudo"],"arroz-integral":[.38,"en crudo"],"quinua":[.36,"en crudo"],"fideos":[.43,"en seco"],"lenteja":[.4,"en seco"],"frejol":[.4,"en seco"],"garbanzo":[.42,"en seco"],"papa-cocinada":[1.15,"con cáscara"],"yuca-cocinada":[1.3,"con cáscara"],"camote-cocinado":[1.2,"con cáscara"],"zapallo-cocinado":[1.3,"con cáscara"],"papaya":[1.5,"con cáscara"],"pina":[1.9,"con cáscara"],"sandia":[1.7,"con cáscara"],"melon":[1.8,"con cáscara"],"mango":[1.5,"con cáscara"],"camaron":[1.3,"en crudo, pelado"]};
+const ENTEROS=/en crudo|jamon|atun|sardina|tofu|polvo/;
+const compra=f=>{const c=CRUDO[f.fid]||(f.cat==="Proteínas"&&!UNIDAD[f.fid]&&!ENTEROS.test(plain(f.n))?[1.35,"en crudo"]:[1,""]);return UNIDAD[f.fid]?[1,""]:c};
+const arriba=(x,s)=>Math.ceil(x/s-1e-6)*s;
+function cant(x){
+  const q=num(x.q),u=UNIDAD[x.fid];if(!q)return "";
+  if(u){const n=Math.ceil(q/u[0]-.05)||1;return n+" "+(n===1?u[1]:u[2])}
+  if(LITROS.test(plain(x.n))){const l=arriba(q,250)/1000;return l<1?fmt(l*1000)+" ml":l.toLocaleString("es")+(l===1?" litro":" litros")}
+  return (q>=1000?f1(arriba(q,100)/1000)+" kg":fmt(arriba(q,10))+" g")+(x.nota?" "+x.nota:"");
+}
+const paso=x=>UNIDAD[x.fid]?.[0]||(LITROS.test(plain(x.n))?250:num(x.q)>=1000?250:num(x.q)>150?50:10);
+function rCompras(){
+  const k=shop.filter(x=>x.ok).length;
+  $("co-n").textContent=shop.length?`${k} de ${shop.length} comprados`:"Está vacía. Llénala con tus platos o escribe lo que falta.";
+  $("co-b").hidden=!shop.length;
+  $("co-l").innerHTML=[...CATS,"Otros"].map(c=>{
+    const l=shop.filter(x=>(CATS.includes(x.cat)?x.cat:"Otros")===c).sort((a,b)=>!!a.ok-!!b.ok||String(a.n).localeCompare(b.n,"es"));
+    return l.length?`<div class="sec"><h2>${c}</h2><ul class="list">${l.map(x=>`<li class="${x.ok?"done":""}"><label class="ck"><input type="checkbox" data-c="${esc(x.id)}" ${x.ok?"checked":""}><span><b>${esc(x.n)}</b><small>${esc(cant(x))}</small></span></label>${num(x.q)&&!x.ok?`<div class="gr"><button data-a="comenos" data-id="${esc(x.id)}" aria-label="Menos ${esc(x.n)}">−</button><button data-a="comas" data-id="${esc(x.id)}" aria-label="Más ${esc(x.n)}">+</button></div>`:""}<button class="bad" data-a="coquitar" data-id="${esc(x.id)}" aria-label="Quitar ${esc(x.n)}" style="font-size:22px;padding:0;width:40px">×</button></li>`).join("")}</ul></div>`:""}).join("");
+  rSug();
+}
+function rSug(){
+  const q=$("q3").value.trim();
+  $("co-s").innerHTML=q.length>1?find(q,"").slice(0,6).map(f=>`<button data-a="cosug" data-id="${esc(f.id)}">${esc(f.n)}</button>`).join(""):"";
+}
+// Suma alimentos servidos a la lista; si ya estaba comprado, empieza de nuevo
+function aCompras(items){
+  const t={};
+  items.forEach(i=>{if(!i.fid||!num(i.gr))return;const [k,nota]=compra(i);(t[i.fid]??={n:i.n,cat:i.cat||"",fid:i.fid,nota,q:0}).q+=num(i.gr)*k});
+  Object.values(t).forEach(x=>{
+    const old=shop.find(y=>y.id===x.fid),o={...x,q:R(x.q+(old&&!old.ok?num(old.q):0)),ok:false};
+    shop=[...shop.filter(y=>y.id!==x.fid),{...o,id:x.fid}];write(()=>db.doc("shop/"+x.fid).set(o));
+  });
+  return Object.keys(t).length;
+}
+function escribir(){
+  const n=$("q3").value.trim();if(!n)return;
+  const f=foods.find(x=>plain(x.n)===plain(n));
+  if(f)aCompras([toItem(f)]);
+  else if(shop.some(x=>plain(x.n)===plain(n)&&!x.ok))return toast(n+" ya está en la lista");
+  else{const id=newId(),o={n:n[0].toUpperCase()+n.slice(1),cat:"",q:0,ok:false};shop=[...shop,{...o,id}];write(()=>db.doc("shop/"+id).set(o))}
+  $("q3").value="";rCompras();
+}
+function llenarForm(){
+  const sem=meals.filter(m=>m.date>addDays(today(),-7)&&m.date<=today()).flatMap(m=>m.items||[]),n=new Set(sem.map(i=>i.fid)).size;
+  open(`<form><h2>Llenar la lista</h2>
+  ${plates.length?`<p>¿Cuántas veces prepararás cada plato?</p><ul class="list">${plates.map((x,i)=>`<li><div class="t"><b>${esc(x.n)}</b><small>${(x.items||[]).map(y=>esc(y.n)).join(", ")}</small></div><input id="f-p${i}" name="p${i}" type="number" min="0" max="50" step="1" value="0" inputmode="numeric" style="width:76px" aria-label="Veces que prepararás ${esc(x.n)}"></li>`).join("")}</ul>`:`<p>Todavía no tienes platos guardados. Arma uno en <b>Plato</b> y toca <b>Guardar plato</b>.</p>`}
+  ${n?`<label class="ck"><input type="checkbox" id="f-sem" name="sem">Repetir lo que ${esc(me().name)} registró en los últimos 7 días (${n} alimentos)</label>`:""}${err}
+  <div class="end"><button type="button" data-a="cerrar">Cancelar</button>${plates.length||n?'<button class="main">Añadir a la lista</button>':""}</div></form>`,null,d=>{
+    const it=plates.flatMap((x,i)=>{const v=Math.min(50,Math.floor(num(d["p"+i])));return v?(x.items||[]).map(y=>({...y,gr:num(y.gr)*v})):[]}).concat(d.sem?sem:[]);
+    if(!it.length)return fail("Pon cuántas veces prepararás al menos un plato.");
+    const k=aCompras(it);close();rCompras();toast(k+(k===1?" alimento añadido":" alimentos añadidos"));
+  });
+}
+async function enviarLista(){
+  const l=shop.filter(x=>!x.ok);if(!l.length)return toast("No hay nada pendiente en la lista.");
+  const t="Lista de compras\n"+[...CATS,"Otros"].map(c=>{const g=l.filter(x=>(CATS.includes(x.cat)?x.cat:"Otros")===c);return g.length?"\n"+c+"\n"+g.map(x=>"- "+x.n+(cant(x)?": "+cant(x):"")).join("\n"):""}).filter(Boolean).join("\n");
+  if(navigator.share)try{return await navigator.share({text:t})}catch(e){if(e.name==="AbortError")return}
+  try{await navigator.clipboard.writeText(t);toast("Lista copiada. Pégala en WhatsApp.")}catch(e){toast("No se pudo copiar la lista.")}
+}
+function purgar(p){
+  let hecho=false,off=null;
+  off=db.collection(`days/${p.id}/meals`).where("date",">=","2000-01-01").onSnapshot(s=>{
+    if(hecho||s.metadata.fromCache)return;hecho=true;setTimeout(()=>off?.());
+    write(async()=>{await Promise.all(s.docs.map(d=>db.doc(`days/${p.id}/meals/${d.id}`).delete()));await db.doc("people/"+p.id).delete();toast("Se borró a "+p.name+" para siempre")});
+  },()=>toast("No se pudo borrar. Revisa tu conexión."));
+}
+
 /* ---------- Metas ---------- */
 function rMetas(){
   const p=me(),G=goals(p),c=calc(p);
@@ -540,12 +622,38 @@ function listen(){
   const pid=S.pid;
   offMeals=db.collection(`days/${pid}/meals`).where("date",">=",addDays(today(),-35)).onSnapshot(s=>{if(pid!==S.pid)return;meals=s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>String(a.at).localeCompare(String(b.at)));render()},()=>toast("Se perdió la conexión con tus comidas. Vuelve a abrir la app."));
 }
+const guardaCompra=(x,c)=>{const o={...rest(x),...c};shop=shop.map(y=>y.id===x.id?{...o,id:x.id}:y);write(()=>db.doc("shop/"+x.id).set(o));rCompras()};
+const borraCompras=(l,m)=>{if(!l.length)return toast("No hay nada marcado como comprado.");shop=shop.filter(x=>!l.includes(x));l.forEach(x=>write(()=>db.doc("shop/"+x.id).delete()));rCompras();toast(m,()=>{l.forEach(x=>write(()=>db.doc("shop/"+x.id).set(rest(x))))})};
+const enLista=d=>shop.find(x=>x.id===d.id);
 const A={
+  llenar:llenarForm, enviarlista:enviarLista,
+  platoacompras(){const k=aCompras(S.plate);toast(k?"Añadido a la lista de compras":"Tu plato está vacío")},
+  cosug(d){const f=foods.find(x=>x.id===d.id);if(f){aCompras([toItem(f)]);$("q3").value="";rCompras();toast(f.n+" en la lista")}},
+  comas(d){const x=enLista(d);if(x)guardaCompra(x,{q:num(x.q)+paso(x)})}, comenos(d){const x=enLista(d);if(x)guardaCompra(x,{q:Math.max(paso(x),num(x.q)-paso(x))})},
+  coquitar(d){const x=enLista(d);if(x)borraCompras([x],x.n+" quitado")},
+  quitarcomprados(){borraCompras(shop.filter(x=>x.ok),"Quitaste lo comprado")}, vaciarlista(){borraCompras([...shop],"Lista vacía")},
   invitar,
   cambiar(){S.pid=null;offMeals?.();meals=[];S.plate=[];S.editing=null;render();scrollTo(0,0)},
   entrar(d){enter(d.id);render();scrollTo(0,0)}, persona(){personaForm()}, editpersona(){personaForm(S.pid)}, manual:manualForm,
   recalc(){const p=me();write(()=>db.doc("people/"+p.id).update({t:calc(p).t,manual:false}))},
-  borrarpersona(){const p=me();ask(`¿Eliminar el perfil de ${p.name}?`,"Se borran sus datos y metas, y sus comidas dejan de verse. No se puede deshacer.",[["Cancelar"],["Eliminar",()=>{write(()=>db.doc("people/"+p.id).delete());A.cambiar()},"bad"]])},
+  borrarpersona(d){
+    const p=people.find(x=>x.id===(d.id||S.pid));if(!p)return;
+    ask(`¿Eliminar el perfil de ${p.name}?`,"Deja de aparecer para toda la familia. Podrás recuperarlo con sus metas y comidas desde la pantalla de inicio.",[["Cancelar"],["Eliminar",()=>{
+      write(()=>db.doc("people/"+p.id).update({borrado:new Date().toISOString()}));
+      if(S.pid===p.id)A.cambiar();
+      toast("Perfil de "+p.name+" eliminado",()=>A.recuperar({id:p.id}));
+    },"bad"]]);
+  },
+  recuperar(d){const p=borrados.find(x=>x.id===d.id);if(!p)return;
+    if(people.some(x=>plain(x.name)===plain(p.name)))return toast("Ya hay otro perfil llamado "+p.name+". Cámbiale el nombre primero.");
+    write(()=>db.doc("people/"+p.id).update({borrado:""}));close();toast("Perfil de "+p.name+" recuperado")},
+  parasiempre(d){const p=borrados.find(x=>x.id===d.id);if(!p)return;
+    ask(`¿Borrar para siempre a ${p.name}?`,"Se borran sus datos, metas y todas sus comidas. Esto no se puede deshacer.",[["Cancelar"],["Borrar para siempre",()=>purgar(p),"bad"]])},
+  perfiles(){
+    open(`<div class="stackv"><h2>Perfiles</h2><ul class="list">${people.map(p=>`<li><div class="t"><b>${esc(p.name)}</b><small>${esc(GOALS[p.goal]||"")}</small></div><button class="bad" data-a="borrarpersona" data-id="${esc(p.id)}">Eliminar</button></li>`).join("")}</ul>
+    ${borrados.length?`<h3>Eliminados</h3><ul class="list">${borrados.map(p=>`<li><div class="t"><b>${esc(p.name)}</b><small>Eliminado el ${esc(new Date(p.borrado).toLocaleDateString("es",{day:"numeric",month:"long"}))}</small></div><button data-a="recuperar" data-id="${esc(p.id)}">Recuperar</button><button class="bad" data-a="parasiempre" data-id="${esc(p.id)}">Borrar para siempre</button></li>`).join("")}</ul>`:""}
+    <div class="end"><button data-a="cerrar">Cerrar</button></div></div>`);
+  },
   dia(d){const n=addDays(S.date,Number(d.n));if(n<=today()&&n>=addDays(today(),-35)){S.date=n;S.editing=null;render()}},
   armar(d){if(S.editing){S.editing=null;S.plate=[]}S.slot=d.s;go("plato")},
   editar(d){const m=meals.find(x=>x.id===d.id);if(!m)return;S.editing=m.id;S.slot=m.slot;S.plate=(m.items||[]).map(i=>({...i}));go("plato")},
@@ -570,8 +678,11 @@ document.addEventListener("click",e=>{
 document.addEventListener("input",e=>{
   const t=e.target;
   if(t.dataset.g!=null){S.plate[t.dataset.g].gr=num(t.value);rTot()}
+  if(t.id==="q3")rSug();
   if(t.id==="q1"||t.id==="q2"){S[t.id]=t.value;rRes(Number(t.id[1]))}
 });
+document.addEventListener("change",e=>{const id=e.target.dataset?.c,x=id&&e.target.type==="checkbox"&&shop.find(y=>y.id===id);if(x)guardaCompra(x,{ok:e.target.checked})});
+$("co-f").addEventListener("submit",e=>{e.preventDefault();escribir()});
 document.addEventListener("visibilitychange",()=>{const t=today();if(!document.hidden&&t!==lastToday){if(S.date===lastToday)S.date=t;lastToday=t;render()}});
 
 /* ---------- Arranque ---------- */
@@ -587,11 +698,12 @@ async function start(saved){
   const lost=e=>{clearTimeout(timer);if(e?.code==="permission-denied")return say("Ese código familiar no es válido."),codigoForm(true);say("No se pudieron cargar los datos. Cierra y vuelve a abrir la app.")};
   const list=s=>s.docs.map(d=>({...d.data(),id:d.id}));
   db.collection("people").onSnapshot(s=>{
-    people=list(s).sort((a,b)=>String(a.created).localeCompare(String(b.created)));
-    if(people.length||!s.metadata.fromCache){ready=true;clearTimeout(timer)}render();
+    const todos=list(s).sort((a,b)=>String(a.created).localeCompare(String(b.created)));people=todos.filter(p=>!p.borrado);borrados=todos.filter(p=>p.borrado);
+    if(todos.length||!s.metadata.fromCache){ready=true;clearTimeout(timer)}render();
   },lost);
   db.collection("foods").onSnapshot(s=>{foods=list(s);if(me())render()},lost);
   db.collection("plates").onSnapshot(s=>{plates=list(s).sort((a,b)=>String(b.at).localeCompare(String(a.at)));if(me()&&S.tab==="plato")rPlato()},lost);
+  db.collection("shop").onSnapshot(s=>{shop=list(s);if(me()&&S.tab==="compras")rCompras()},lost);
   if(S.pid)listen();
   const D=saved?.D;
   if(D){({persona:()=>personaForm(D.id),manual:()=>me()&&manualForm(),food:()=>foodForm(D.f,D.toPlate),plato:platoForm})[D.k]?.();
